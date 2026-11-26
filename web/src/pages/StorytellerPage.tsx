@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { displayReminder, playerHasReminder } from "../reminders";
 import { useSocket, useStoryteller } from "../socket";
 import type { AudioCueInfo, LightingStatus, NightShowSpec, Player, StorytellerState, Team } from "../types";
@@ -839,6 +839,82 @@ function SetupReadinessPanel({
   );
 }
 
+/** Local drafts so each keystroke is not a server round-trip (that echo wipes the next letter). */
+function NameFields({
+  players,
+  emit,
+}: {
+  players: { id: string; name: string; seat: number }[];
+  emit: EmitFn;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(players.map((p) => [p.id, p.name])),
+  );
+  const focused = useRef<string | null>(null);
+
+  useEffect(() => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const p of players) {
+        if (focused.current === p.id) continue;
+        next[p.id] = p.name;
+      }
+      for (const id of Object.keys(next)) {
+        if (!players.some((p) => p.id === id)) delete next[id];
+      }
+      return next;
+    });
+  }, [players]);
+
+  function commit(id: string) {
+    const raw = drafts[id] ?? "";
+    const name = raw.slice(0, 32);
+    const p = players.find((x) => x.id === id);
+    if (!p || name === p.name) return;
+    emit("game:updatePlayer", { playerId: id, patch: { name } });
+  }
+
+  function commitAll() {
+    for (const p of players) commit(p.id);
+  }
+
+  const dirty = players.some((p) => (drafts[p.id] ?? p.name) !== p.name);
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        commitAll();
+      }}
+    >
+      {players.map((p) => (
+        <label key={p.id} className="name-field">
+          <span className="muted">Seat {p.seat}</span>
+          <input
+            aria-label={`Seat ${p.seat} name`}
+            maxLength={32}
+            value={drafts[p.id] ?? p.name}
+            onFocus={() => {
+              focused.current = p.id;
+            }}
+            onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+            onBlur={() => {
+              if (focused.current === p.id) focused.current = null;
+              commit(p.id);
+            }}
+          />
+        </label>
+      ))}
+      <div className="row">
+        <button className="primary" type="submit" disabled={!dirty}>
+          Confirm names
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SetupTab({
   state,
   emit,
@@ -943,17 +1019,8 @@ function SetupTab({
         <h3 className="phone-sub" style={{ marginTop: "0.85rem" }}>
           Names
         </h3>
-        <div className="stack">
-          {state.players.map((p) => (
-            <input
-              key={p.id}
-              value={p.name}
-              onChange={(e) =>
-                emit("game:updatePlayer", { playerId: p.id, patch: { name: e.target.value } })
-              }
-            />
-          ))}
-        </div>
+        <p className="muted">Type the full name, then Confirm or leave the box. The server only gets the finished name.</p>
+        <NameFields players={state.players} emit={emit} />
       </div>
 
       {/* 2. Phone claims */}

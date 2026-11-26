@@ -1295,6 +1295,12 @@ code {
 .phone-code-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; margin: 0.75rem 0 0.4rem; }
 .phone-code { font-family: var(--font-display); letter-spacing: 0.14em; font-size: 1.15rem; color: var(--bone); }
 .phone-sub { font-family: var(--font-display); font-size: 0.95rem; color: var(--brass); margin: 1rem 0 0.2rem; }
+.name-field {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
 .phone-seats { list-style: none; margin: 0.8rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 .phone-seat { border: 1px solid rgba(196, 163, 90, 0.18); border-radius: 4px; padding: 0.5rem 0.6rem; }
 .phone-seat-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 0.8rem; align-items: center; }
